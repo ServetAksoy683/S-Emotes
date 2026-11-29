@@ -44,6 +44,12 @@ pack:
     enabled: false
     port: 8123
     public-host: ""    # bos birakirsan oyuncunun baglandigi adres kullanilir
+rig:
+  # Emotecraft (.emotecraft / json) animasyonları: oyuncu gizlenir, yerine iskelet modeli oynar
+  enabled: true
+  hide-player: true     # emote süresince gerçek vücut gizlenir
+  head-scale: 1.0       # kafa küp boyutu: yanlış büyük/küçükse ayarla
+  interpolation: 2      # yumuşatma (tick)
 messages:
   prefix: "<dark_gray>[<gradient:#ff9a9e:#fad0c4>Emote</gradient>]</dark_gray> "
   no-permission: "<red>Bunu yapmaya iznin yok."

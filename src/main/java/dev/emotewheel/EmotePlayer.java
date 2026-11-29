@@ -19,6 +19,7 @@ public final class EmotePlayer {
         ArmorStand seat;
         Location origin;
         boolean posed, motion;
+        Rig rig;
         float yawStep;
         int yawLeft;
     }
@@ -45,6 +46,10 @@ public final class EmotePlayer {
         Active a = new Active();
         a.p = p;
         a.motion = e.motion;
+        if (e.anim != null && c.getBoolean("rig.enabled", true)) {
+            try { a.rig = new Rig(pl, p, e.anim); }
+            catch (Throwable ex) { pl.getLogger().log(java.util.logging.Level.WARNING, "Animasyon baslatilamadi", ex); }
+        }
 
         Display d = null;
         if (e.bubble && e.hasImage()) {
@@ -86,6 +91,7 @@ public final class EmotePlayer {
             @Override public void run() {
                 if (!p.isOnline() || p.isDead() || (disp != null && !disp.isValid())) { stop(p); return; }
                 int tick = t++;
+                if (a.rig != null) a.rig.tick(tick);
                 if (a.seat != null && tick > 2 && (!a.seat.isValid() || p.getVehicle() != a.seat)) { stop(p); return; }
                 if (tick == 0) {
                     if (disp != null) Util.anim(disp, Util.tr(height, scale), 6);
@@ -176,6 +182,7 @@ public final class EmotePlayer {
 
     private void finish(Active a) {
         a.task.cancel();
+        if (a.rig != null) a.rig.stop();
         if (a.display != null) a.display.remove();
         unsit(a);
         if (a.posed && a.p.isOnline()) a.p.setPose(Pose.STANDING, false);

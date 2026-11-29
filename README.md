@@ -20,6 +20,12 @@ Furnace/crafting table gibi gerçek bir ekran: özel çizilmiş çark ekranı ve
 Ekranların arka planı resource pack ile çizilir; pack yüklü değilse aynı ekranlar sade (çizimsiz) açılır.
 Vurgu rengi: `ui.accent`.
 
+## Emotecraft dosyaları (1.5.0)
+`.emotecraft` (ve eski Emotecraft `.json`) dosyalarını emotes klasörüne at: ad, yazar, açıklama ve ikon dosyanın içinden okunur.
+Animasyon (kafa, gövde, kollar, bacaklar, dirsek/diz bükülmesi) mod gerektirmeden oynar: oyuncu gizlenir, yerine
+display entity'lerden oluşan bir iskelet oynar (kafa oyuncunun skininden, uzuvlar skin renklerinden). Yan dosya
+(`ad.yml`) ile free / sound / duration gibi ayarlar verilebilir. Ayarlar: `rig.*`.
+
 ## Emote eklemek
 Klasöre (`plugins/S-Emotes/emotes/`) png / jpg / gif at, bitti: dosya adı emote adı olur.
 Herkese açık olsun istersen `emotes.free-by-default: true`. Hareketli emote için yml (aşağıda).

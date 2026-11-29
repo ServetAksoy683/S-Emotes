@@ -78,6 +78,7 @@ public final class PackService {
                 }
                 font.append("]}");
                 put(z, "assets/" + NS + "/font/ui.json", font.toString().getBytes(StandardCharsets.UTF_8));
+                rig(z);
             }
             byte[] data = bo.toByteArray();
             byte[] h = MessageDigest.getInstance("SHA-1").digest(data);
@@ -148,6 +149,22 @@ public final class PackService {
 
     public void shutdown() {
         if (http != null) { http.stop(0); http = null; }
+    }
+
+    /** Tinted cube used for the limbs of the animation rig. */
+    private static void rig(ZipOutputStream z) throws Exception {
+        put(z, "assets/" + NS + "/items/rig_box.json",
+                ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + NS + ":item/rig_box\",\"tints\":[{\"type\":\"minecraft:dye\",\"default\":-1}]}}").getBytes(StandardCharsets.UTF_8));
+        StringBuilder faces = new StringBuilder();
+        for (String f : new String[]{"north", "east", "south", "west", "up", "down"}) {
+            if (faces.length() > 0) faces.append(',');
+            faces.append('"').append(f).append("\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"tintindex\":0}");
+        }
+        put(z, "assets/" + NS + "/models/item/rig_box.json",
+                ("{\"textures\":{\"all\":\"" + NS + ":item/rig_white\",\"particle\":\"" + NS + ":item/rig_white\"},\"elements\":[{\"from\":[0,0,0],\"to\":[16,16,16],\"faces\":{" + faces + "}}]}").getBytes(StandardCharsets.UTF_8));
+        BufferedImage white = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) white.setRGB(x, y, 0xFFFFFFFF);
+        put(z, "assets/" + NS + "/textures/item/rig_white.png", GuiArt.png(white));
     }
 
     private static void icon(ZipOutputStream z, String n, byte[] png, int frameTime) throws Exception {

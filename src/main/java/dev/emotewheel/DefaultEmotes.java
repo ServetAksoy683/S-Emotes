@@ -61,6 +61,8 @@ final class DefaultEmotes {
         return i;
     }
 
+    static BufferedImage genericIcon() { return icon(new Color(0x7B1FA2), "spin"); }
+
     private static void head(Graphics2D g, int x, int y) { g.drawOval(x - 11, y - 11, 22, 22); }
     private static void l(Graphics2D g, int a, int b, int c, int d) { g.drawLine(a, b, c, d); }
 

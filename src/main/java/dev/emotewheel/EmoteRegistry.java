@@ -22,6 +22,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public final class EmoteRegistry {
     private static final Set<String> IMG = Set.of("png", "jpg", "jpeg", "gif", "bmp", "wbmp");
     private static final Set<String> DEF = Set.of("yml", "yaml", "json");
+    private static final Set<String> EC = Set.of("emotecraft");
 
     private record Res(String path, byte[] data) {}
 
@@ -47,7 +48,9 @@ public final class EmoteRegistry {
         Map<String, Res> idx = new HashMap<>();
         for (Res r : res) idx.put(r.path().toLowerCase(Locale.ROOT), r);
         Set<String> used = new HashSet<>();
-        for (Res r : res) if (DEF.contains(ext(r.path()))) parseDef(r, idx, used);
+        Set<String> skip = new HashSet<>();
+        for (Res r : res) if (EC.contains(ext(r.path()))) loadEmotecraft(r, idx, used, skip);
+        for (Res r : res) if (DEF.contains(ext(r.path())) && !skip.contains(r.path().toLowerCase(Locale.ROOT))) parseDef(r, idx, used, skip);
         for (Res r : res) {
             if (!IMG.contains(ext(r.path())) || used.contains(r.path().toLowerCase(Locale.ROOT))) continue;
             String id = norm(baseName(r.path()));
@@ -60,9 +63,11 @@ public final class EmoteRegistry {
         pl.getLogger().info(emotes.size() + " emote yüklendi.");
     }
 
-    private void parseDef(Res r, Map<String, Res> idx, Set<String> used) {
+    private void parseDef(Res r, Map<String, Res> idx, Set<String> used, Set<String> skip) {
+        String text = new String(r.data(), StandardCharsets.UTF_8);
+        if (ext(r.path()).equals("json") && EmotecraftReader.looksLikeJson(text)) { loadEmotecraftJson(r, text, idx, used, skip); return; }
         YamlConfiguration y = new YamlConfiguration();
-        try { y.loadFromString(new String(r.data(), StandardCharsets.UTF_8)); }
+        try { y.loadFromString(text); }
         catch (Exception ex) { pl.getLogger().warning(r.path() + " okunamadı: " + ex.getMessage()); return; }
         String dir = parent(r.path());
         if (y.isConfigurationSection("emotes")) {
@@ -129,6 +134,69 @@ public final class EmoteRegistry {
         return e;
     }
 
+    // ---- Emotecraft files ----
+    private void loadEmotecraft(Res r, Map<String, Res> idx, Set<String> used, Set<String> skip) {
+        Anim an;
+        try { an = EmotecraftReader.readBinary(r.data()); }
+        catch (Exception ex) { pl.getLogger().warning(r.path() + " okunamadi: " + ex); return; }
+        if (an == null || an.bones.isEmpty()) { pl.getLogger().warning(r.path() + ": Emotecraft animasyonu taninmadi (desteklenmeyen surum?)"); return; }
+        finishAnim(an, r.path(), idx, used, skip);
+    }
+
+    private void loadEmotecraftJson(Res r, String text, Map<String, Res> idx, Set<String> used, Set<String> skip) {
+        Anim an;
+        try { an = EmotecraftReader.readJson(text); }
+        catch (Exception ex) { pl.getLogger().warning(r.path() + " okunamadi: " + ex); return; }
+        if (an.bones.isEmpty()) { pl.getLogger().warning(r.path() + ": hareket bulunamadi"); return; }
+        finishAnim(an, r.path(), idx, used, skip);
+    }
+
+    /** Builds an emote from a parsed animation. Optional "<name>.yml" next to the file overrides name, free, sound, duration ... */
+    private void finishAnim(Anim an, String src, Map<String, Res> idx, Set<String> used, Set<String> skip) {
+        String noExt = src.substring(0, src.lastIndexOf('.'));
+        String id = norm(baseName(src));
+        if (emotes.containsKey(id)) { pl.getLogger().warning(src + ": '" + id + "' adi zaten var, atlandi."); return; }
+        ConfigurationSection sc = null;
+        for (String ye : new String[]{".yml", ".yaml", ".json"}) {
+            Res yr = idx.get((noExt + ye).toLowerCase(Locale.ROOT));
+            if (yr == null || yr.path().equalsIgnoreCase(src)) continue;
+            try {
+                YamlConfiguration y = new YamlConfiguration();
+                y.loadFromString(new String(yr.data(), StandardCharsets.UTF_8));
+                sc = y;
+                skip.add(yr.path().toLowerCase(Locale.ROOT));
+                break;
+            } catch (Exception ignored) { }
+        }
+        Emote e = fresh(id, sc, src);
+        var mini = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage();
+        if ((sc == null || !sc.contains("name")) && an.name != null && !an.name.isBlank()) e.name = mini.escapeTags(an.name);
+        if (sc == null || !sc.contains("description")) {
+            String desc = an.description == null ? "" : an.description;
+            if (an.author != null && !an.author.isBlank()) desc = (desc.isEmpty() ? "" : desc + "\n") + "by " + an.author;
+            e.description = mini.escapeTags(desc);
+        }
+        e.anim = an;
+        e.motion = true;
+        e.bubble = sc != null && sc.getBoolean("bubble", false);
+        if (sc == null || !sc.contains("duration")) e.duration = an.loop ? 0 : Math.max(20, an.endTick + 10);
+
+        Res ir = null;
+        String img = sc == null ? null : sc.getString("image");
+        if (img != null) ir = find(idx, parent(src), img);
+        if (ir == null) ir = withExt(idx, noExt);
+        try {
+            if (ir != null) { used.add(ir.path().toLowerCase(Locale.ROOT)); attach(e, ir); }
+            else if (an.icon != null) e.texture = ImageUtil.strip(List.of(ImageIO.read(new ByteArrayInputStream(an.icon))));
+        } catch (Exception ex) {
+            pl.getLogger().warning(src + ": ikon okunamadi: " + ex.getMessage());
+        }
+        if (!e.hasImage()) {
+            try { e.texture = ImageUtil.strip(List.of(DefaultEmotes.genericIcon())); } catch (Exception ignored) { }
+        }
+        emotes.put(id, e);
+    }
+
     private void addSteps(Emote e, Map<?, ?> m) {
         int at = intOf(m, "at", 0), every = intOf(m, "every", 0);
         int times = every > 0 ? Math.max(1, intOf(m, "times", 1)) : 1;
@@ -177,7 +245,7 @@ public final class EmoteRegistry {
                 String rel = root.relativize(p).toString().replace('\\', '/');
                 String ext = ext(rel);
                 if (ext.equals("zip")) readZip(p.toFile(), rel, out);
-                else if (IMG.contains(ext) || DEF.contains(ext)) out.add(new Res(rel, Files.readAllBytes(p)));
+                else if (IMG.contains(ext) || DEF.contains(ext) || EC.contains(ext)) out.add(new Res(rel, Files.readAllBytes(p)));
             }
         } catch (IOException ex) {
             pl.getLogger().warning("Emote klasörü okunamadı: " + ex.getMessage());
@@ -191,7 +259,7 @@ public final class EmoteRegistry {
                 if (en.isDirectory()) continue;
                 String name = en.getName().replace('\\', '/');
                 String ext = ext(name);
-                if (name.contains("..") || (!IMG.contains(ext) && !DEF.contains(ext))) continue;
+                if (name.contains("..") || (!IMG.contains(ext) && !DEF.contains(ext) && !EC.contains(ext))) continue;
                 out.add(new Res(rel + "/" + name, z.readAllBytes()));
             }
         } catch (IOException ex) {

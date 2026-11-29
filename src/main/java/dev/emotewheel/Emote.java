@@ -28,6 +28,8 @@ public final class Emote {
     public final List<Step> timeline = new ArrayList<>();
     /** Has body motion (pose/timeline): cancelled when the player moves or sneaks. */
     public boolean motion;
+    /** Skeletal animation (from an .emotecraft / Emotecraft json file), played by the Rig. */
+    public Anim anim;
     /** Show the floating image/text above the head while playing. */
     public boolean bubble = true;
     /** PNG strip (frames stacked vertically) that goes into the generated resource pack. */
